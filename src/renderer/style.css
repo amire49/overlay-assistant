@@ -143,6 +143,20 @@ button.live { background: #ff5c6c; color: #fff; }
 }
 
 /* live transcript */
+.update-banner {
+  padding: 6px 16px;
+  font-size: 12px;
+  color: #b7c1ff;
+  background: rgba(124, 140, 255, 0.14);
+  border-bottom: 1px solid var(--border);
+}
+.update-banner.ready {
+  color: #ffffff;
+  background: rgba(99, 102, 241, 0.35);
+  cursor: pointer;
+  font-weight: 600;
+}
+.update-banner.ready:hover { background: rgba(99, 102, 241, 0.5); }
 .live { border-bottom: 1px solid var(--border); padding: 8px 16px; }
 .status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .meter {

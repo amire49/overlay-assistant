@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, safeStorage, session, clipboard } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, safeStorage, session, clipboard, shell } = require("electron");
 const path = require("node:path");
 const Anthropic = require("@anthropic-ai/sdk");
 const { WhisperSTT, findBundledModels } = require("./stt/whisper");
@@ -889,7 +889,10 @@ async function resolveLicenseStatus() {
   const localValid = Boolean(license.verifyToken(localToken, deviceId));
 
   try {
-    const remote = await license.checkServerStatus();
+    const remote = await license.checkServerStatus({ appVersion: app.getVersion() });
+    if (remote.status === "update_required") {
+      return { status: "update_required", minVersion: remote.minVersion, downloadUrl: remote.downloadUrl, deviceId };
+    }
     if (remote.status === "approved" && remote.token && license.verifyToken(remote.token, deviceId)) {
       setSecret("encryptedLicenseToken", remote.token);
       return { status: "approved", deviceId };
@@ -958,12 +961,17 @@ function launchApp() {
     onStatus: (status) => {
       tray?.refresh();
       if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("update-status", status);
+      if (chat && !chat.isDestroyed()) chat.webContents.send("update-status", status);
     },
     getToken: getUpdateToken,
   });
   tray.refresh();
   if (process.env.OVERLAY_TEST) global.__overlayTest = { tray, store, updater };
 }
+
+ipcMain.handle("open-external", (_e, url) => {
+  if (/^https:\/\//i.test(String(url ?? ""))) return shell.openExternal(url);
+});
 
 ipcMain.handle("get-license-info", () => resolveLicenseStatus());
 ipcMain.handle("request-license", async (_e, name) => {

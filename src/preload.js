@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld("assistant", {
   getLicenseInfo: () => ipcRenderer.invoke("get-license-info"),
   requestLicense: (name) => ipcRenderer.invoke("request-license", name),
   checkLicense: () => ipcRenderer.invoke("check-license"),
+  openExternal: (url) => ipcRenderer.invoke("open-external", url),
   getAppInfo: () => ipcRenderer.invoke("get-app-info"),
   checkForUpdates: () => ipcRenderer.invoke("check-for-updates"),
   installUpdate: () => ipcRenderer.invoke("install-update"),

@@ -5,6 +5,13 @@ let pollTimer = null;
 
 async function init() {
   const info = await api.getLicenseInfo();
+  if (info.status === "update_required") {
+    $("activation-section").hidden = true;
+    $("update-section").hidden = false;
+    $("update-msg").textContent = `Please update to v${info.minVersion} or newer to continue using Overlay Assistant.`;
+    $("download-update").onclick = () => api.openExternal(info.downloadUrl || "https://amire49.github.io/overlay-assistant/");
+    return;
+  }
   $("device-id").value = info.deviceId;
   if (info.status === "revoked") {
     $("status").textContent = "Access for this device has been revoked by the owner.";

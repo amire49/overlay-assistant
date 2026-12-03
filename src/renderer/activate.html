@@ -8,7 +8,7 @@
 </head>
 <body>
   <main>
-    <section>
+    <section id="activation-section">
       <h1>Device Activation Required</h1>
       <p class="hint">
         Each installation is locked to this computer. Request access below so the owner can approve your device.
@@ -29,6 +29,14 @@
       <div class="row">
         <button type="button" id="check-btn">Check Approval</button>
         <span id="status" class="hint"></span>
+      </div>
+    </section>
+
+    <section id="update-section" hidden>
+      <h1>Update Required</h1>
+      <p class="hint" id="update-msg">A newer version of Overlay Assistant is required to continue.</p>
+      <div class="row">
+        <button type="button" id="download-update" class="primary">Download Latest Version</button>
       </div>
     </section>
   </main>

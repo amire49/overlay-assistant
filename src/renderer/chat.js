@@ -146,3 +146,23 @@ function applySettings({ contentProtection, hasApiKey, autoAnswer }) {
 }
 api.getSettings().then(applySettings);
 api.onSettingsChanged(applySettings);
+
+function renderUpdateBanner(u) {
+  const banner = $("update-banner");
+  if (!banner || !u) return;
+  if (u.state === "downloading") {
+    banner.hidden = false;
+    banner.classList.remove("ready");
+    banner.textContent = `Downloading update v${u.version}… ${u.percent ?? 0}%`;
+    banner.onclick = null;
+  } else if (u.state === "ready") {
+    banner.hidden = false;
+    banner.classList.add("ready");
+    banner.textContent = `Update v${u.version} ready — Click to restart & update`;
+    banner.onclick = () => api.installUpdate();
+  } else {
+    banner.hidden = true;
+  }
+}
+api.getAppInfo().then(({ update }) => renderUpdateBanner(update));
+api.onUpdateStatus(renderUpdateBanner);

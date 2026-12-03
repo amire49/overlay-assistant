@@ -99,10 +99,11 @@ async function requestAccess({ name, appVersion, licenseUrl = getLicenseUrl() })
   return data;
 }
 
-async function checkServerStatus({ licenseUrl = getLicenseUrl() } = {}) {
+async function checkServerStatus({ appVersion = "", licenseUrl = getLicenseUrl() } = {}) {
   if (!licenseUrl) return { status: "unconfigured" };
   const deviceId = getDeviceId();
-  const res = await fetch(`${licenseUrl}/status?deviceId=${encodeURIComponent(deviceId)}`);
+  const qs = new URLSearchParams({ deviceId, ...(appVersion && { appVersion }) });
+  const res = await fetch(`${licenseUrl}/status?${qs}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Server error (${res.status})`);
   return data;
