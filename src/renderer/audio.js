@@ -62,8 +62,13 @@ async function start({ mic, system, streaming = false, echoCancellation = true }
     try {
       // main's display-media handler answers with the primary screen + loopback audio
       const stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true });
-      stream.getVideoTracks().forEach((t) => t.stop());
-      if (!stream.getAudioTracks().length) throw new Error("no loopback audio track");
+      // Disable (don't stop) video tracks: stopping video can tear down WASAPI loopback audio in Chromium
+      stream.getVideoTracks().forEach((t) => { t.enabled = false; });
+      const audioTracks = stream.getAudioTracks();
+      if (!audioTracks.length) throw new Error("no loopback audio track");
+      audioTracks[0].onended = () => {
+        api.audioStatus({ running: pipelines.filter((p) => p.speaker !== "them").map((p) => p.speaker), errors: ["System audio ended"] });
+      };
       pipelines.push(await startPipeline("them", stream, streaming, false));
     } catch (err) {
       errors.push(`System audio: ${err.message}`);

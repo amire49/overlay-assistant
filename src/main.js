@@ -228,8 +228,12 @@ function setupMediaPermissions() {
     cb(permission === "media" || permission === "clipboard-sanitized-write" || permission === "clipboard-read"));
   // getDisplayMedia from the audio window gets the primary screen plus Windows loopback audio.
   ses.setDisplayMediaRequestHandler(async (_req, cb) => {
-    const [source] = await desktopCapturer.getSources({ types: ["screen"] });
-    cb({ video: source, audio: "loopback" });
+    try {
+      const [source] = await desktopCapturer.getSources({ types: ["screen"] });
+      cb(source ? { video: source, audio: "loopback" } : {});
+    } catch {
+      cb({});
+    }
   });
 }
 
@@ -371,7 +375,23 @@ function createDeepgramForSpeaker(speaker) {
     },
     onError: (err) => console.error(`Deepgram (${speaker}):`, err.message),
     onOpen: () => console.log(`Deepgram (${speaker}) connected`),
-    onClose: (code) => console.log(`Deepgram (${speaker}) closed: ${code}`),
+    onClose: (code) => {
+      console.log(`Deepgram (${speaker}) closed: ${code}`);
+      // Auto-reconnect if listening is still active and this wasn't an intentional stop
+      if (listening && deepgramStt && deepgramStt[speaker]) {
+        setTimeout(async () => {
+          if (!listening || !deepgramStt) return;
+          try {
+            const next = createDeepgramForSpeaker(speaker);
+            await next.connect();
+            if (listening && deepgramStt) deepgramStt[speaker] = next;
+            else await next.close();
+          } catch (err) {
+            console.error(`Deepgram (${speaker}) reconnect failed:`, err.message);
+          }
+        }, 500);
+      }
+    },
   });
 }
 
@@ -441,7 +461,9 @@ async function startListening() {
 
     sendStatus({ listening, message: "Connecting to Deepgram…" });
     deepgramStt = {};
-    const { listenMic: mic, listenSystem: system } = store.settings;
+    // Both mic and system loopback are always enabled since the per-source toggles were removed from Settings
+    const mic = true;
+    const system = true;
     try {
       if (mic) {
         deepgramStt.you = createDeepgramForSpeaker("you");
@@ -476,7 +498,8 @@ async function startListening() {
       return;
     }
     if (!listening) return;
-    const { listenMic: mic, listenSystem: system } = store.settings;
+    const mic = true;
+    const system = true;
     const echoCancellation = store.settings.echoCancellation !== false;
     audioWin.webContents.send("audio-start", { mic, system, streaming: false, echoCancellation });
   }
