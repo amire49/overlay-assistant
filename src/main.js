@@ -210,7 +210,7 @@ function openSettings(tab = "general") {
     height: 600,
     minWidth: 640,
     minHeight: 420,
-    title: "Overlay Assistant — Settings",
+    title: `Overlay Assistant v${app.getVersion()} — Settings`,
     backgroundColor: "#16161a",
     autoHideMenuBar: true,
     show: false,

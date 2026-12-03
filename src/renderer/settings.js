@@ -278,6 +278,9 @@ function render(s) {
   renderModes(s);
 }
 
+api.getAppInfo().then(({ version }) => {
+  $("app-version").textContent = `v${version}`;
+});
 api.getSettings().then(render);
 api.onSettingsChanged(render);
 showTab(location.hash.slice(1));
