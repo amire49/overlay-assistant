@@ -11,7 +11,11 @@
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+    },
   });
 
 const b64url = (bytes) =>
@@ -144,12 +148,11 @@ export default {
       const record = await env.DEVICES.get(deviceId, "json");
       if (!record) return json({ status: "unrequested" });
 
-      // Update last-seen timestamp and app version for dashboard tracking
+      // Store last-seen in a separate key so /status never overwrites approval status in a race
       const now = Date.now();
-      if (!record.lastSeenAt || now - record.lastSeenAt > 30000 || (appVersion && record.appVersion !== appVersion)) {
-        record.lastSeenAt = now;
-        if (appVersion) record.appVersion = appVersion;
-        await env.DEVICES.put(deviceId, JSON.stringify(record));
+      const seen = await env.DEVICES.get(`seen:${deviceId}`, "json");
+      if (!seen || now - seen.lastSeenAt > 60000 || (appVersion && seen.appVersion !== appVersion)) {
+        await env.DEVICES.put(`seen:${deviceId}`, JSON.stringify({ lastSeenAt: now, appVersion: appVersion || seen?.appVersion || "" }));
       }
 
       if (record.status === "approved") {
@@ -167,8 +170,17 @@ export default {
       const filter = url.searchParams.get("filter") || "all";
       const minVersion = (await env.DEVICES.get("_config:minVersion")) || "";
       const list = await env.DEVICES.list();
-      const deviceKeys = list.keys.filter((k) => !k.name.startsWith("_config:"));
-      const allRows = (await Promise.all(deviceKeys.map((k) => env.DEVICES.get(k.name, "json")))).filter(Boolean);
+      const deviceKeys = list.keys.filter((k) => !k.name.startsWith("_config:") && !k.name.startsWith("seen:"));
+      const allRows = (await Promise.all(deviceKeys.map(async (k) => {
+        const rec = await env.DEVICES.get(k.name, "json");
+        if (!rec) return null;
+        const seen = await env.DEVICES.get(`seen:${k.name}`, "json");
+        return {
+          ...rec,
+          lastSeenAt: seen?.lastSeenAt || rec.lastSeenAt || rec.requestedAt,
+          appVersion: seen?.appVersion || rec.appVersion,
+        };
+      }))).filter(Boolean);
       allRows.sort((a, b) => (b.lastSeenAt || b.requestedAt || 0) - (a.lastSeenAt || a.requestedAt || 0));
 
       const counts = {
@@ -244,7 +256,7 @@ a.btn,button{display:inline-block;padding:5px 11px;border-radius:6px;text-decora
 ${rows.length ? rows.map((r) => `<tr><td>${esc(r.name || "—")}</td><td>${esc(r.hostname || "—")}</td><td><code>${esc(r.deviceId)}</code></td><td>${esc(r.appVersion || "—")}</td><td>${esc(fmtTime(r.lastSeenAt || r.requestedAt))}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td><td>${actionButtons(r)}</td></tr>`).join("") : `<tr><td colspan="7" style="text-align:center;color:#71717a;padding:28px">No devices in this view.</td></tr>`}
 </table></div>
 </body></html>`;
-      return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     }
 
     // 3b. Set minimum required version from Admin Dashboard
@@ -288,7 +300,7 @@ ${rows.length ? rows.map((r) => `<tr><td>${esc(r.name || "—")}</td><td>${esc(r
       const msg = update.message;
       if (msg && String(msg.chat?.id) === String(env.TELEGRAM_CHAT_ID) && /^\/(dashboard|devices|start)/i.test(msg.text || "")) {
         const list = await env.DEVICES.list();
-        const keys = list.keys.filter((k) => !k.name.startsWith("_config:"));
+        const keys = list.keys.filter((k) => !k.name.startsWith("_config:") && !k.name.startsWith("seen:"));
         const rows = (await Promise.all(keys.map((k) => env.DEVICES.get(k.name, "json")))).filter(Boolean);
         const approved = rows.filter((r) => r.status === "approved").length;
         const pending = rows.filter((r) => r.status === "pending").length;
